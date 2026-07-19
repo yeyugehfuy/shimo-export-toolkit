@@ -1,42 +1,200 @@
-# Personal Diary AI Pipeline
+# Shimo Export Toolkit
 
-一套用于长期个人日记整理与 AI 分层分析的自动化流水线。
+一个用于 **石墨文档批量导出、增量同步与本地整理** 的自动化工具箱。
 
-## 核心流程
+这个项目最初来自个人长期日记的批量备份需求，但它的目标并不局限于“日记”。
+
+你可以把它用于：
+
+- 日记
+- 文章原稿
+- 小说章节
+- 学习笔记
+- 工作资料
+- 会议记录
+- 个人知识库
+- 其他保存在石墨文档文件夹中的内容
+
+---
+
+## 项目目标
+
+给定一个石墨文档文件夹，自动完成：
+
+```text
+石墨文件夹
+  ↓
+扫描全部文档
+  ↓
+批量导出
+  ↓
+记录已下载内容
+  ↓
+下次只同步新增或更新内容
+```
+
+当前已经跑通的核心能力：
+
+- 扫描石墨文件夹中的大量文档
+- 处理石墨的虚拟滚动列表
+- 批量发现文档链接
+- 使用石墨官方导出入口下载 Word
+- 支持增量同步
+- 支持断点式长期使用
+
+---
+
+## 导出格式
+
+当前稳定版本：
+
+- ✅ Word
+
+计划继续支持：
+
+- ⏳ PDF
+- ⏳ Markdown
+- ⏳ 图片
+
+石墨当前导出菜单中可见的格式包括 Word、PDF、Markdown 和图片，因此后续会逐步把这些格式统一到同一套批量导出流程中。
+
+---
+
+## 适用场景
+
+### 场景 1：批量备份文章原稿
+
+例如你的石墨文件夹叫：
+
+```text
+原稿
+```
+
+里面保存了数百篇文章。
+
+工具可以扫描整个文件夹并批量导出到本地。
+
+---
+
+### 场景 2：长期日记备份
+
+例如你的石墨文件夹叫：
+
+```text
+日记
+```
+
+工具可以持续同步新增日记，不需要每次手动复制链接。
+
+---
+
+### 场景 3：个人知识库迁移
+
+把长期保存在石墨中的文档批量导出到本地，再交给其他知识库、AI 工具或本地分析程序继续处理。
+
+---
+
+## 当前项目结构
+
+```text
+shimo-export-toolkit/
+├─ README.md
+├─ .gitignore
+├─ docs/
+│  ├─ 工具使用说明_中文版.txt
+│  └─ GitHub上传前安全检查.txt
+└─ tools/
+   └─ shimo_export/
+      ├─ export_shimo_diary_to_word.py
+      ├─ export_shimo_diary_to_word_folder_sync_v5.py
+      │
+      ├─ count_diary_stats_auto.py
+      ├─ build_personal_diary_kb.py
+      ├─ prepare_diary_analysis_batches.py
+      ├─ run_codex_full_diary_analysis_final_v3.py
+      │
+      └─ 对应的 Windows BAT 启动脚本
+```
+
+> 说明：目前核心导出脚本仍保留历史文件名中的 `diary`。
+> 后续会在不破坏稳定功能的前提下，逐步重构为更通用的 `document` / `folder` 命名。
+
+---
+
+## 两层设计
+
+这个项目以后会分成两层。
+
+### 第一层：通用石墨批量导出
+
+面向所有用户。
+
+目标：
+
+```text
+指定石墨文件夹
+↓
+扫描文档
+↓
+选择导出格式
+↓
+批量导出
+↓
+增量同步
+```
+
+计划支持：
+
+```text
+Word
+PDF
+Markdown
+图片
+```
+
+---
+
+### 第二层：个人日记 AI 分析案例
+
+这是本项目的一个真实应用案例，不是项目本身的唯一用途。
+
+流程：
 
 ```text
 石墨日记
-→ 批量下载官方 Word
-→ 统计字数和图片
-→ 构建个人日记知识库
-→ 按月份准备分析资料
-→ Codex 分块分析
-→ 月度总结
-→ 年度总结
-→ 长期个人成长模型
-→ Cola-ready 资料包
+↓
+批量导出 Word
+↓
+统计字数和图片
+↓
+构建本地个人知识库
+↓
+按月份整理
+↓
+Codex 分块分析
+↓
+月度总结
+↓
+年度总结
+↓
+长期个人成长模型
+↓
+Cola-ready 资料包
 ```
 
-## 核心程序
+相关脚本目前也保留在 `tools/shimo_export/` 中。
 
-位于：
+后续计划把这一部分整理到：
 
 ```text
-tools/shimo_export/
+examples/personal_diary_ai/
 ```
 
-主要文件：
+这样通用导出工具和个人日记案例会更加清晰。
 
-- `export_shimo_diary_to_word_folder_sync_v5.py`：石墨文件夹批量同步
-- `export_shimo_diary_to_word.py`：单篇 Word 下载
-- `count_diary_stats_auto.py`：统计日记字数和图片
-- `build_personal_diary_kb.py`：构建个人日记知识库
-- `prepare_diary_analysis_batches.py`：按月份准备分析资料
-- `run_codex_full_diary_analysis_final_v3.py`：Codex 全量分析与断点续跑
+---
 
-对应 `.bat` 文件用于 Windows 双击运行。
-
-## 隐私原则
+## 隐私与安全
 
 本仓库只保存：
 
@@ -54,18 +212,67 @@ tools/shimo_export/
 - `personal_diary_analysis`
 - `personal_kb_backup`
 - 浏览器登录资料
-- API Key / Token / Base64 Key
+- API Key
+- Token
+- Base64 Key
 - Cola-ready 私人资料包
 
-## 以后新增日记
+---
 
-推荐顺序：
+## 当前推荐使用方式
+
+### 石墨批量导出
+
+当前核心脚本：
 
 ```text
-1. 石墨批量同步
-2. run_build_personal_diary_kb.bat
-3. run_prepare_diary_analysis_batches.bat
-4. run_codex_full_diary_analysis_final_v3.bat
+tools/shimo_export/export_shimo_diary_to_word_folder_sync_v5.py
 ```
 
-程序支持断点续跑，已经成功生成的分析结果会跳过。
+它目前已经能够稳定完成 Word 批量同步。
+
+---
+
+## 路线图
+
+### 阶段 1：稳定 Word 批量导出
+
+- [x] 扫描石墨文件夹
+- [x] 处理虚拟滚动列表
+- [x] 批量发现文档
+- [x] 官方 Word 下载
+- [x] 增量同步
+- [x] 跳过已成功下载内容
+
+### 阶段 2：通用化
+
+- [ ] 将 `diary` 命名重构为 `document`
+- [ ] 支持任意石墨文件夹
+- [ ] 统一配置文件
+- [ ] 提供更清晰的中文一键启动入口
+
+### 阶段 3：多格式导出
+
+- [ ] PDF
+- [ ] Markdown
+- [ ] 图片
+
+### 阶段 4：示例与扩展
+
+- [ ] 个人日记 AI 分析案例
+- [ ] 文章原稿批量备份案例
+- [ ] 本地知识库整理案例
+
+---
+
+## 为什么做这个项目
+
+大量长期内容保存在在线文档平台后，真正麻烦的往往不是“写”，而是：
+
+- 如何完整备份
+- 如何避免重复下载
+- 如何持续同步新增内容
+- 如何迁移到其他工具
+- 如何让 AI 在本地资料基础上继续工作
+
+这个项目希望把这些重复、机械的步骤变成一套可以长期复用的自动化流程。
