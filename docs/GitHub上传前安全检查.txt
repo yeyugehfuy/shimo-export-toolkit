@@ -1,0 +1,24 @@
+﻿GitHub 上传前安全检查
+===================
+
+确认以下内容没有出现在 git status 待提交列表：
+
+[ ] exports
+[ ] personal_diary_kb
+[ ] personal_kb_backup
+[ ] personal_diary_analysis
+[ ] .shimo-browser-profile
+[ ] .venv
+[ ] debug
+[ ] backup.json
+[ ] backup-report.txt
+[ ] diary_stats.csv
+[ ] opencode.json
+[ ] API Key / Token / Base64 Key
+[ ] 任何真实 .docx 日记
+
+建议提交：
+[ ] README.md
+[ ] .gitignore
+[ ] docs/
+[ ] tools/shimo_export/ 核心程序和 BAT

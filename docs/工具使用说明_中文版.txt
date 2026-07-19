@@ -1,0 +1,27 @@
+﻿工具使用说明（中文版）
+====================
+
+1. 石墨批量同步
+   export_shimo_diary_to_word_folder_sync_v5.py
+   用于扫描石墨日记文件夹并批量下载 Word。
+
+2. 单篇补漏
+   export_shimo_diary_to_word.py
+   用于单篇石墨文档官方 Word 下载。
+
+3. 日记统计
+   双击 run_diary_stats_auto.bat
+   统计 Word 数量、字符数和图片数。
+
+4. 构建个人知识库
+   双击 run_build_personal_diary_kb.bat
+
+5. 按月份准备分析资料
+   双击 run_prepare_diary_analysis_batches.bat
+
+6. Codex 完整分析
+   双击 run_codex_full_diary_analysis_final_v3.bat
+   支持断点续跑。
+
+隐私提醒：
+真实日记、分析结果、浏览器登录资料、API Key、Token 不要上传 GitHub。

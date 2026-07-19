@@ -1,0 +1,39 @@
+# Private/local data
+/.venv/
+/.shimo-browser-profile/
+/exports/
+/personal_diary_kb/
+/personal_kb_backup/
+/personal_diary_analysis/
+/debug/
+
+# Private metadata and reports
+/backup.json
+/backup-report.txt
+**/backup.json
+**/backup-report.txt
+/tools/shimo_export/diary_stats.csv
+
+# Diary documents and secrets
+*.docx
+.env
+.env.*
+!.env.example
+opencode.json
+**/opencode.json
+secrets.json
+**/secrets.json
+
+# Python/cache/temp
+**/__pycache__/
+*.py[cod]
+*.log
+*.tmp
+*.temp
+
+# Local dependencies/editors
+node_modules/
+.idea/
+.vscode/
+Thumbs.db
+.DS_Store
