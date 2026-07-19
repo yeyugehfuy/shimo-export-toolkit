@@ -579,7 +579,7 @@ def export_one(page: Page, args: argparse.Namespace, url: str, stats: SyncStats,
 
         # “同步新增”模式下，已经成功备份且本地文件仍存在的 URL 直接跳过。
         # 这样未来批量同步时不会每次把旧文章重新下载一遍。
-        if args.mode == "new" and should_skip_export(
+        if args.mode in {"new", "range"} and should_skip_export(
             args.backup_json,
             url,
             shimo_updated_at,
@@ -1031,7 +1031,7 @@ def can_skip_url_before_opening(backup_json: Path, url: str, mode: str, force: b
     documents. If backup.json already records the URL and the local file still
     exists, there is no reason to open that document again.
     """
-    if mode != "new" or force:
+    if mode not in {"new", "range"} or force:
         return False
     previous = previous_metadata(backup_json, url)
     if not previous:
