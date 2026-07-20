@@ -1,39 +1,23 @@
 # 通用石墨导出核心
 
-这里放置 Shimo Export Toolkit 的通用导出程序。
+## 推荐入口
 
-## 当前核心脚本
+`export_shimo_documents.py` 是 Word、PDF、Markdown、图片及全部格式的统一入口。
+它直接复用稳定 V5 的登录状态、文件夹扫描、虚拟滚动和官方下载菜单逻辑。
+每种格式使用 `exports/<格式>/` 和 `backup/<格式>.json` 独立保存文件与状态。
 
-### `export_shimo_diary_to_word_folder_sync_v5.py`
+## 稳定 Word 核心
 
-当前最稳定的石墨文件夹批量同步版本。
+`export_shimo_diary_to_word_folder_sync_v5.py` 是经过实际验证的 Word 稳定版本，
+继续保留，未被多格式入口替换或删除。`export_shimo_diary_to_word.py` 是单篇补漏工具。
 
-已实现：
+## 使用
 
-- 扫描石墨文件夹
-- 处理虚拟滚动列表
-- 批量发现文档链接
-- 使用石墨官方导出入口下载 Word
-- 增量同步
-- 跳过已成功下载内容
+在项目根目录双击 `一键导出石墨文档.cmd`，或运行：
 
-虽然文件名仍带有 `diary`，实际用途并不局限于日记。后续会在充分测试后改成更通用的命名。
-
-### `export_shimo_diary_to_word.py`
-
-单篇石墨文档 Word 导出与补漏工具。
-
-## 后续计划
-
-统一成更通用的接口，例如：
-
-```text
-folder_url + export_format + sync_mode
+```bash
+python shimo_export/export_shimo_documents.py --folder-url "链接" --format all --mode new
 ```
 
-计划支持：
-
-- Word
-- PDF
-- Markdown
-- 图片
+支持的 `--format`：`word`、`pdf`、`markdown`、`image`、`all`。
+支持的 `--mode`：`new`、`range`、`force`、`scan`。
