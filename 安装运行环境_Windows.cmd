@@ -1,48 +1,83 @@
-@echo off
-setlocal
+ï»¿@echo off
+chcp 65001 >nul
+setlocal EnableExtensions
 cd /d "%~dp0"
 
+set "VENV_PYTHON=.venv\Scripts\python.exe"
+set "BASE_PYTHON="
+
 echo ============================================================
-echo Shimo Export Toolkit - Windows »·¾³°²×°
+echo Shimo Export Toolkit - Windows ç¯å¢ƒå®‰è£…
 echo ============================================================
 echo.
 
-python --version >nul 2>nul
-if errorlevel 1 (
-    echo ´íÎó£ºÃ»ÓĞÕÒµ½ Python¡£
-    echo ÇëÏÈ°²×° Python 3£¬²¢ÔÚ°²×°Ê±¹´Ñ¡ Add Python to PATH¡£
-    echo.
-    pause
-    exit /b 1
+if exist "%VENV_PYTHON%" (
+    echo å·²æ‰¾åˆ°å½“å‰é¡¹ç›®çš„ Python è™šæ‹Ÿç¯å¢ƒï¼Œå°†ç»§ç»­æ£€æŸ¥å¹¶å®‰è£…ä¾èµ–ã€‚
+    goto INSTALL_DEPENDENCIES
 )
 
-if not exist ".venv\Scripts\python.exe" (
-    echo ÕıÔÚ´´½¨ Python ĞéÄâ»·¾³...
-    python -m venv .venv
-    if errorlevel 1 goto FAILED
+echo æ­£åœ¨æŸ¥æ‰¾å¯ç”¨çš„ Python 3...
+py -3 --version >nul 2>&1
+if not errorlevel 1 (
+    set "BASE_PYTHON=py -3"
+    echo å·²æ‰¾åˆ° Python Launcherï¼špy -3
+    goto CREATE_VENV
 )
 
-echo ÕıÔÚ°²×° Python ÒÀÀµ...
-".venv\Scripts\python.exe" -m pip install --upgrade pip
+python -c "import sys; sys.exit(0 if sys.version_info[0] == 3 else 1)" >nul 2>&1
+if not errorlevel 1 (
+    set "BASE_PYTHON=python"
+    echo å·²æ‰¾åˆ° Pythonï¼špython
+    goto CREATE_VENV
+)
+
+echo.
+echo [é”™è¯¯] æ²¡æœ‰æ‰¾åˆ°å¯ç”¨çš„ Python 3ã€‚
+echo è¯·å®‰è£… Python 3ï¼Œå¹¶é‡æ–°è¿è¡Œå®‰è£…è„šæœ¬ã€‚
+echo Python å®˜æ–¹ä¸‹è½½åœ°å€ï¼šhttps://www.python.org/downloads/windows/
+echo.
+pause
+exit /b 1
+
+:CREATE_VENV
+echo.
+echo æ­£åœ¨åˆ›å»ºå½“å‰é¡¹ç›®çš„ Python è™šæ‹Ÿç¯å¢ƒ...
+%BASE_PYTHON% -m venv .venv
 if errorlevel 1 goto FAILED
 
-".venv\Scripts\python.exe" -m pip install -r requirements.txt
+if not exist "%VENV_PYTHON%" (
+    echo [é”™è¯¯] è™šæ‹Ÿç¯å¢ƒåˆ›å»ºåä»æ‰¾ä¸åˆ°ï¼š%VENV_PYTHON%
+    goto FAILED
+)
+
+:INSTALL_DEPENDENCIES
+if not exist "requirements.txt" (
+    echo [é”™è¯¯] æ‰¾ä¸åˆ° requirements.txtï¼Œè¯·ç¡®è®¤é¡¹ç›®æ–‡ä»¶å®Œæ•´ã€‚
+    goto FAILED
+)
+
+echo.
+echo æ­£åœ¨å®‰è£… Python ä¾èµ–...
+"%VENV_PYTHON%" -m pip install --upgrade pip
 if errorlevel 1 goto FAILED
 
-echo ÕıÔÚ°²×° Playwright Chromium ä¯ÀÀÆ÷...
-".venv\Scripts\python.exe" -m playwright install chromium
+"%VENV_PYTHON%" -m pip install -r requirements.txt
+if errorlevel 1 goto FAILED
+
+echo æ­£åœ¨å®‰è£… Playwright Chromium æµè§ˆå™¨...
+"%VENV_PYTHON%" -m playwright install chromium
 if errorlevel 1 goto FAILED
 
 echo.
 echo ============================================================
-echo °²×°Íê³É¡£
-echo ÏÖÔÚ¿ÉÒÔË«»÷¡°Ò»¼üÅúÁ¿µ¼³öÊ¯Ä«Word_ÎÈ¶¨°æ.cmd¡±¡£
+echo å®‰è£…å®Œæˆã€‚
+echo ç°åœ¨å¯ä»¥åŒå‡»â€œä¸€é”®å¯¼å‡ºçŸ³å¢¨æ–‡æ¡£.cmdâ€å¼€å§‹ä½¿ç”¨ã€‚
 echo ============================================================
 pause
 exit /b 0
 
 :FAILED
 echo.
-echo °²×°Ê§°Ü£¬Çë²é¿´ÉÏ·½´íÎóĞÅÏ¢¡£
+echo [é”™è¯¯] å®‰è£…å¤±è´¥ï¼Œè¯·æŸ¥çœ‹ä¸Šæ–¹é”™è¯¯ä¿¡æ¯åé‡è¯•ã€‚
 pause
 exit /b 1

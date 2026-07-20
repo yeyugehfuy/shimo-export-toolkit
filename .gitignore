@@ -2,6 +2,7 @@
 /.venv/
 /.shimo-browser-profile/
 /exports/
+/backup/
 /personal_diary_kb/
 /personal_kb_backup/
 /personal_diary_analysis/

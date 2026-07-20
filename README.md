@@ -276,3 +276,53 @@ tools/shimo_export/export_shimo_diary_to_word_folder_sync_v5.py
 - 如何让 AI 在本地资料基础上继续工作
 
 这个项目希望把这些重复、机械的步骤变成一套可以长期复用的自动化流程。
+
+## 多格式导出（`feature/multi-format`）
+
+新的统一入口在 `shimo_export/export_shimo_documents.py`，保留原有 V5 Word
+稳定脚本不变，并复用它的登录 Profile、文件夹虚拟列表扫描和官方菜单定位逻辑。
+
+### Windows 一键运行
+
+1. 首次使用双击 `安装运行环境_Windows.cmd`。
+2. 双击 `一键导出石墨文档.cmd`。
+3. 粘贴石墨文件夹链接，选择 Word、PDF、Markdown、图片或全部格式。
+4. 选择增量、日期截止、日期范围、强制全量或只扫描模式。
+
+下载文件和状态分别保存：
+
+```text
+exports/Word/        backup/word.json
+exports/PDF/         backup/pdf.json
+exports/Markdown/    backup/markdown.json
+exports/Images/      backup/image.json
+```
+
+每种格式独立判断是否成功备份；只有“强制重新同步全部”会忽略已有状态。
+图片导出不预设扩展名，会保留石墨提供的 `suggested_filename`。
+
+### 命令行
+
+```bash
+python shimo_export/export_shimo_documents.py \
+  --folder-url "你的石墨文件夹链接" \
+  --format all --mode new --headed
+```
+
+日期模式示例：
+
+```bash
+# 截止日期（已备份格式仍会跳过）
+python shimo_export/export_shimo_documents.py --folder-url "链接" \
+  --format pdf --mode range --end 2026-07-31
+
+# 指定日期范围
+python shimo_export/export_shimo_documents.py --folder-url "链接" \
+  --format markdown --mode range --start 2026-07-01 --end 2026-07-31
+
+# 只扫描，不下载
+python shimo_export/export_shimo_documents.py --folder-url "链接" --mode scan
+```
+
+> PDF、Markdown 和图片菜单需要使用者登录自己的石墨账号做实际 Smoke Test；
+> 自动化测试只验证本地参数、日期、路径和分格式备份逻辑，不会声称真实下载已成功。
