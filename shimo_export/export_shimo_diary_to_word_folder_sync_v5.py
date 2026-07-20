@@ -1,9 +1,9 @@
-"""Export Shimo documents through Shimo's official Word download flow.
+"""Export Shimo documents through Shimo's official PDF download flow.
 
-The tool intentionally does not parse Shimo page HTML into Word. It simulates the
+The tool intentionally does not parse Shimo page HTML into PDF. It simulates the
 manual browser operation instead: open document, click the top-right menu, choose
-Download, choose Word, wait for the browser download, then rename/move the
-official `.docx` into `exports/` using Shimo's suggested filename and update `backup.json`.
+Download, choose PDF, wait for the browser download, then rename/move the
+official `.pdf` into `exports/` using Shimo's suggested filename and update `backup.json`.
 """
 
 from __future__ import annotations
@@ -50,14 +50,6 @@ DOWNLOAD_SELECTORS = [
     "button:has-text('下载')",
 ]
 
-WORD_SELECTORS = [
-    "text=Word",
-    "text=.docx",
-    "text=DOCX",
-    "[role='menuitem']:has-text('Word')",
-    "[role='menuitem']:has-text('docx')",
-]
-
 TITLE_DATE_RE = re.compile(r"(?P<yy>\d{2})[.年/-](?P<m>\d{1,2})[.月/-](?P<d>\d{1,2})")
 
 
@@ -78,7 +70,7 @@ class ExportMetadata:
     downloaded_at: str
     shimo_updated_at: str | None
     content_hash: str | None
-    export_format: str = "word"
+    export_format: str = "pdf"
     skipped: bool = False
 
 
@@ -121,7 +113,7 @@ def dated_output_dir(base_dir: Path, title: str) -> Path:
 
 
 def default_output_path(base_dir: Path, title: str) -> Path:
-    return dated_output_dir(base_dir, title) / f"{safe_filename(title)}.docx"
+    return dated_output_dir(base_dir, title) / f"{safe_filename(title)}.pdf"
 
 
 def file_hash(path: Path) -> str:
@@ -405,87 +397,95 @@ def click_menu_button(page: Page, debug: bool) -> Locator:
     print_interactive_elements(page, "visible buttons before menu failure")
     raise RuntimeError("Could not open the Shimo file menu automatically.")
 
-def trigger_official_word_download(page: Page, debug: bool, timeout_ms: int) -> Download:
-    """Download Word with a retry only around the final Word click.
+def save_pdf_menu_debug(page: Page, debug_dir: Path) -> None:
+    """Keep the open export menu for diagnosis when its PDF action fails."""
+    debug_dir.mkdir(parents=True, exist_ok=True)
+    try:
+        (debug_dir / "pdf-menu.html").write_text(page.content(), encoding="utf-8")
+    finally:
+        page.screenshot(path=str(debug_dir / "pdf-menu.png"), full_page=True)
 
-    The exact Shimo (...) button path is already proven to work.  The flaky part
-    is the final submenu activation: the Word item can become visible before its
-    export handler is fully ready.  Wait briefly, click, and retry the whole
-    menu path once if no browser download event arrives.
-    """
+
+def find_pdf_item(page: Page, debug: bool, timeout_ms: int = 2000) -> Locator | None:
+    """Find PDF by semantics or visible text, then promote text to a clickable parent."""
+    candidates = [
+        page.get_by_text("PDF", exact=True),
+        page.get_by_role("menuitem", name="PDF", exact=True),
+        page.locator("[role='menuitem']").filter(has_text=re.compile(r"^\s*PDF\s*$")),
+        page.locator("xpath=//*[normalize-space(text())='PDF']"),
+    ]
+    for candidate in candidates:
+        try:
+            for index in range(candidate.count()):
+                node = candidate.nth(index)
+                if not node.is_visible():
+                    continue
+                clickable = node.locator(
+                    "xpath=ancestor-or-self::*[self::button or self::a or @role='menuitem' or @role='button' or @tabindex][1]"
+                )
+                result = clickable if clickable.count() and clickable.first.is_visible() else node
+                debug_log(debug, "[download] 找到 PDF 元素")
+                return result.first
+        except Exception as exc:
+            debug_log(debug, f"[download] PDF candidate unavailable: {exc}")
+        page.wait_for_timeout(min(timeout_ms, 250))
+    return None
+
+
+def trigger_official_pdf_download(
+    page: Page, debug: bool, timeout_ms: int, debug_dir: Path = Path("debug")
+) -> Download:
+    """Open Download once, locate PDF robustly, click it, and await download."""
     from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 
-    last_error: Exception | None = None
+    try:
+        download_item = click_menu_button(page, debug)
+        debug_log(debug, "[download] 找到下载菜单")
 
-    for attempt in range(1, 3):
-        try:
-            debug_log(debug, f"[download] attempt {attempt}/2: opening exact Shimo file menu")
+        # Let the submenu animation/handlers settle.
+        download_item.hover()
+        page.wait_for_timeout(700)
 
-            download_item = click_menu_button(page, debug)
-            debug_log(debug, "[download] Download item found")
-
-            # Let the submenu animation/handlers settle.
-            download_item.hover()
+        pdf_item = find_pdf_item(page, debug, timeout_ms=2000)
+        if pdf_item is None:
+            debug_log(debug, "[download] PDF not visible after hover; clicking Download")
+            download_item.click()
             page.wait_for_timeout(700)
+            # The download menu is now known to be open. Do not probe or click
+            # the top-right file menu again; resolve PDF inside this menu only.
+            pdf_item = find_pdf_item(page, debug, timeout_ms=2000)
 
-            word_item = try_visible(page, WORD_SELECTORS, timeout_ms=2000)
-            if word_item is None:
-                debug_log(debug, "[download] Word not visible after hover; clicking Download")
-                download_item.click()
-                page.wait_for_timeout(700)
-                word_item = try_visible(page, WORD_SELECTORS, timeout_ms=2000)
+        if pdf_item is None:
+            raise RuntimeError("下载菜单已打开，但 PDF 点击失败")
 
-            if word_item is None:
-                raise RuntimeError("Download menu opened, but Word/DOCX did not appear.")
+        debug_log(debug, "[download] PDF item visible; waiting for it to stabilize")
+        page.wait_for_timeout(1200)
 
-            debug_log(debug, "[download] Word item visible; waiting for it to stabilize")
-            page.wait_for_timeout(1200)
+        # Re-resolve PDF immediately before clicking so we do not hold a stale locator.
+        pdf_item = find_pdf_item(page, debug, timeout_ms=1000)
+        if pdf_item is None:
+            raise RuntimeError("下载菜单已打开，但 PDF 点击失败")
 
-            # Re-resolve Word immediately before clicking so we do not hold a stale locator.
-            word_item = try_visible(page, WORD_SELECTORS, timeout_ms=1000)
-            if word_item is None:
-                raise RuntimeError("Word item disappeared before click.")
-
-            debug_log(debug, "[download] clicking Word and waiting for browser download")
-            try:
-                with page.expect_download(timeout=min(timeout_ms, 15000)) as download_info:
-                    word_item.click(force=True)
-                download = download_info.value
-                debug_log(debug, f"[download] received: {download.suggested_filename}")
-                return download
-            except PlaywrightTimeoutError as exc:
-                last_error = exc
-                debug_log(debug, f"[download] no download event after Word click on attempt {attempt}")
-                try:
-                    page.keyboard.press("Escape")
-                    page.wait_for_timeout(800)
-                except Exception:
-                    pass
-
-                if attempt == 1:
-                    debug_log(debug, "[download] reopening menu and retrying Word click once")
-                    page.wait_for_timeout(1200)
-                    continue
-                raise
-
-        except Exception as exc:
-            last_error = exc
-            try:
-                page.keyboard.press("Escape")
-            except Exception:
-                pass
-            if attempt == 1:
-                debug_log(debug, f"[download] attempt 1 failed: {exc}; retrying once")
-                page.wait_for_timeout(1200)
-                continue
+        debug_log(debug, "[download] 点击 PDF")
+        try:
+            with page.expect_download(timeout=min(timeout_ms, 15000)) as download_info:
+                pdf_item.click(force=True)
+            download = download_info.value
+            debug_log(debug, f"[download] 收到 download event: {download.suggested_filename}")
+            return download
+        except PlaywrightTimeoutError as exc:
+            raise RuntimeError("下载菜单已打开，但 PDF 点击失败") from exc
+    except Exception as exc:
+        save_pdf_menu_debug(page, debug_dir)
+        debug_log(debug, f"[download] saved {debug_dir / 'pdf-menu.html'} and {debug_dir / 'pdf-menu.png'}")
+        if str(exc) == "下载菜单已打开，但 PDF 点击失败":
             raise
-
-    raise RuntimeError(f"Official Word download failed after retry: {last_error}")
+        raise RuntimeError("下载菜单已打开，但 PDF 点击失败") from exc
 
 def downloaded_filename(download: Download) -> str:
-    suggested = download.suggested_filename or "shimo.docx"
-    if not suggested.lower().endswith(".docx"):
-        suggested = f"{suggested}.docx"
+    suggested = download.suggested_filename or "shimo.pdf"
+    if not suggested.lower().endswith(".pdf"):
+        suggested = f"{suggested}.pdf"
     return safe_filename(suggested)
 
 
@@ -497,7 +497,7 @@ def save_download_to_temp(download: Download, temp_dir: Path) -> Path:
         raise RuntimeError(f"Browser reported a download, but the file was not saved: {temp_path}")
     if temp_path.stat().st_size <= 0:
         temp_path.unlink(missing_ok=True)
-        raise RuntimeError("Downloaded Word file is empty; backup.json will not be updated.")
+        raise RuntimeError("Downloaded PDF file is empty; backup.json will not be updated.")
     return temp_path
 
 
@@ -590,7 +590,7 @@ def export_one(page: Page, args: argparse.Namespace, url: str, stats: SyncStats,
             print(f"[skip] already backed up: {title}")
             return
 
-        download = trigger_official_word_download(page, args.debug, args.timeout)
+        download = trigger_official_pdf_download(page, args.debug, args.timeout, args.debug_dir)
         output_path = args.output or (args.output_dir / downloaded_filename(download))
         temp_path = save_download_to_temp(download, args.output_dir / ".tmp")
         final_path, digest, unchanged = keep_or_skip_download(temp_path, output_path, args.backup_json, url)
@@ -607,15 +607,15 @@ def export_one(page: Page, args: argparse.Namespace, url: str, stats: SyncStats,
         if unchanged:
             stats.skipped += 1
             report_lines.append(f"跳过（Hash 未变化）：{title} -> {final_path}")
-            print(f"[skip] downloaded Word hash unchanged: {final_path}")
+            print(f"[skip] downloaded PDF hash unchanged: {final_path}")
         elif existed_before:
             stats.updated += 1
             report_lines.append(f"更新：{title} -> {final_path}")
-            print(f"[ok] official Word updated: {final_path}")
+            print(f"[ok] official PDF updated: {final_path}")
         else:
             stats.added += 1
             report_lines.append(f"新增：{title} -> {final_path}")
-            print(f"[ok] official Word downloaded: {final_path}")
+            print(f"[ok] official PDF downloaded: {final_path}")
         debug_log(args.debug, f"download path: {final_path}")
         debug_log(args.debug, f"download success: {final_path.exists()}")
     except Exception as exc:
@@ -1056,7 +1056,7 @@ def urls_from_args(args: argparse.Namespace) -> list[str]:
 
 
 def parse_args(argv: list[str]) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Sync Shimo documents through official Word downloads.")
+    parser = argparse.ArgumentParser(description="Sync Shimo documents through official PDF downloads.")
     parser.add_argument("--url", help="Single Shimo document URL")
     parser.add_argument("--urls", nargs="*", help="One or more Shimo document URLs")
     parser.add_argument("--url-file", type=Path, help="Text file containing one Shimo URL per line")
@@ -1068,7 +1068,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
         default=["未完成", "待补", "草稿"],
         help="Skip documents whose title contains any of these keywords",
     )
-    parser.add_argument("--output", type=Path, default=None, help="Single-document output .docx path")
+    parser.add_argument("--output", type=Path, default=None, help="Single-document output .pdf path")
     parser.add_argument("--output-dir", type=Path, default=Path("exports"), help="Base export directory; official Shimo filenames are kept here")
     parser.add_argument("--backup-json", type=Path, default=Path("backup.json"), help="Sync database path")
     parser.add_argument("--report", type=Path, default=Path("backup-report.txt"), help="Human-readable sync report path")
@@ -1082,6 +1082,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--dump-buttons", action="store_true", help="Print visible buttons/menuitems and exit after page load")
     parser.add_argument("--debug-dir", type=Path, default=Path("debug"), help="Directory for timeout.png and timeout.html")
     parser.add_argument("--timeout", type=int, default=45000, help="Page/download timeout in milliseconds")
+    parser.add_argument("--limit", type=int, default=None, help="Only process the first N eligible documents (use 1 for a smoke test)")
     parser.add_argument("--headed", action="store_true", help="Run Chromium with a visible window")
     args = parser.parse_args(argv)
     args.start_date = parse_date_input(args.start) if args.start else None
@@ -1215,6 +1216,14 @@ def main(argv: list[str] | None = None) -> int:
                 f"[sync] need to open/download this run: {len(eligible)} "
                 f"(pre-skipped: {stats.skipped})"
             )
+
+            if args.limit is not None:
+                if args.limit < 1:
+                    parser_error = "--limit must be at least 1"
+                    print(f"[error] {parser_error}")
+                    return 1
+                eligible = eligible[: args.limit]
+                print(f"[sync] --limit applied: processing {len(eligible)} document(s)")
 
             for index, url in enumerate(eligible, start=1):
                 print(f"[sync] {index}/{len(eligible)}")
