@@ -1,0 +1,2 @@
+# Windows launchers must be checked out with CRLF; cmd.exe parses UTF-8 after chcp 65001.
+*.cmd text eol=crlf
